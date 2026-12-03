@@ -10,6 +10,7 @@
 // ready-made emails and shared LinkedIn posts sent as campaigns
 // (lib/readyEmails.ts, lib/postEmail.ts). Against an
 // in-memory database.
+import { existsSync } from "node:fs"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { Prisma } from "@prisma/client"
 
@@ -407,7 +408,7 @@ import {
 import { sendInBatches } from "@/lib/emailBatchSend"
 import { POST as brevoWebhook } from "@/app/api/webhooks/brevo/route"
 import { GET as brevoGet } from "@/app/api/admin/brevo/route"
-import { readTrackingToken } from "@/lib/emailTracking"
+import { readTrackingToken, trackingToken, withTracking } from "@/lib/emailTracking"
 import { audienceLabel } from "@/components/admin/campaignLabels"
 import { leadsSection, writerFieldProblem } from "@/lib/ai/emailWriterLeads"
 import { writeEmail } from "@/lib/ai/emailWriter"
@@ -1717,6 +1718,7 @@ describe("ready-made emails", () => {
       ["dharma-1", "App registrations in your Entra tenant", "Dharma Ramasamy"],
       ["dharma-2", "Quick question about your Entra tenant", "Dharma Ramasamy"],
       ["anant-cold-1", "Still sending plain-text emails?", "Anant Goyal"],
+      ["anant-make-it-2", "A fluffy idea for your second order", "Anant Goyal"],
       ["engage-saved-comments", "New in Engage: your usual comment, one click away", "CarouseLabs"],
     ])
     const html = readyEmailHtml(one)
@@ -2203,6 +2205,40 @@ describe("two lead accounts, kept apart", () => {
     expect(res.status).toBe(201)
     expect(store.campaigns[0]).toMatchObject({ subject: "Still sending plain-text emails?", sendFrom: "Anant Goyal <hello@anantgoyal.in>", sendVia: "brevo" })
     expect(readyDesignOf(store.campaigns[0].design)).toMatchObject({ id: "anant-cold-1", fromName: "Anant Goyal", html, replyBody: email.replyBody })
+  })
+
+  it("his Make it 2 email changes colour with a tap where that works, and shows the moving poster everywhere else", () => {
+    const email = READY_EMAILS.find((e) => e.id === "anant-make-it-2")!
+    expect(readyAccount(email)).toBe("anant")
+    const html = readyEmailHtml(email)
+    // Nothing but the first name to fill in, so any list of leads can get it.
+    expect([...new Set([...(html + email.subject + readyEmailText(email)).matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((m) => m[1]))]).toEqual(["firstName"])
+    expect(html.match(/\}\}/g)).toHaveLength(1)
+    expect(Buffer.byteLength(html)).toBeLessThan(95_000)
+    expect(html).not.toMatch(/<script|<form|data:/i)
+    // Every picture is on a live site, and in this repo when it's ours.
+    const pictures = [...html.matchAll(/(?:src="|url\('|background=")([^"']+)/g)].map((m) => m[1])
+    for (const src of pictures) expect(src).toMatch(/^https:\/\/(carouselabs\.com\/images\/email\/make-it-2|anantgoyal\.in\/email-assets\/outreach)\/[\w-]+\.(png|jpg|gif)$/)
+    const ours = [...new Set(pictures.filter((src) => src.startsWith("https://carouselabs.com/")).map((src) => src.replace("https://carouselabs.com", "public")))]
+    expect(ours).toHaveLength(13)
+    for (const file of ours) expect(existsSync(file), file).toBe(true)
+    // The tapping part is hidden unless the inbox runs its own <style>; the poster is there by default.
+    expect(html).toContain('<div class="live" style="display:none;max-height:0;overflow:hidden;mso-hide:all;">')
+    expect(html).toContain('<div class="still"><img src="https://carouselabs.com/images/email/make-it-2/make-it-2.gif"')
+    const styles = [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1])
+    expect(styles.filter((s) => s.includes(":checked"))).toHaveLength(1)
+    expect(styles.find((s) => s.includes(":checked"))).not.toContain(".pad{")
+    // The four shades' radio buttons, then everything they colour, side by side in the body.
+    expect(html.indexOf('id="t4"')).toBeLessThan(html.indexOf('<div class="wrap"'))
+    expect(html.split(REPLY_LINK)).toHaveLength(4)
+    expect(personalizePreview(html, "Priya")).toContain("Hi Priya,")
+    const sent = readyHtml(readySnapshot(email), "Anant Goyal <hello@anantgoyal.in>", null)
+    expect(sent).not.toContain(REPLY_LINK)
+    expect(sent).toContain("mailto:hello@anantgoyal.in?subject=Re%3A%20A%20fluffy%20idea%20for%20your%20second%20order&amp;body=Hi%20Anant")
+    // Tracking and the Unsubscribe line go in without moving what the taps rely on.
+    const tracked = withUnsubscribe(withTracking(sent, trackingToken({ kind: "campaign", id: "r1" })!), "https://carouselabs.com/api/unsubscribe/x")
+    expect(tracked).toMatch(/<\/div>\n*<img[^>]*width="1"[\s\S]*Unsubscribe<\/a>[\s\S]*<\/body>/)
+    expect(tracked.indexOf('class="ix"')).toBeLessThan(tracked.indexOf('<div class="wrap"'))
   })
 
   it("his Connect button opens a reply to the campaign's address, the subject and a short message already written", () => {

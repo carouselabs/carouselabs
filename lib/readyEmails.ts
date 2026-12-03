@@ -17,6 +17,7 @@ import { z } from "zod"
 import { EMAIL_IMAGES } from "@/emails/theme"
 import { DEFAULT_ACCOUNT, type LeadAccount } from "@/lib/leadAccounts"
 import { ANANT_COLD_HTML, ANANT_COLD_REPLY, ANANT_COLD_TEXT } from "@/lib/readyEmailsAnant"
+import { MAKE_IT_2_HTML, MAKE_IT_2_PREVIEW, MAKE_IT_2_REPLY, MAKE_IT_2_SUBJECT, MAKE_IT_2_TEXT } from "@/lib/readyEmailsMakeIt2"
 import {
   SAVED_COMMENTS_HTML,
   SAVED_COMMENTS_PREVIEW,
@@ -119,6 +120,21 @@ READY_EMAILS.push({
   html: ANANT_COLD_HTML,
   text: ANANT_COLD_TEXT,
   replyBody: ANANT_COLD_REPLY,
+})
+
+// Made by scripts/make-it-2-email.mjs, its pictures in public/images/email/make-it-2.
+// In Apple Mail a tap changes the whole email's colour; other inboxes show a
+// poster that changes by itself.
+READY_EMAILS.push({
+  id: "anant-make-it-2",
+  name: "Anant Goyal · Make it 2",
+  subject: MAKE_IT_2_SUBJECT,
+  preview: MAKE_IT_2_PREVIEW,
+  fromName: "Anant Goyal",
+  account: "anant",
+  html: MAKE_IT_2_HTML,
+  text: MAKE_IT_2_TEXT,
+  replyBody: MAKE_IT_2_REPLY,
 })
 
 // ── CarouseLabs: Saved comments in Engage for LinkedIn ──────────────────

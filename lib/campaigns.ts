@@ -603,7 +603,7 @@ export async function sendCampaignBatch(input: {
     ["brevo", brevo, viaBrevo?.sent ?? 0, people.filter((p) => p.byBrevo)],
   ] as const) {
     if (!mailer || sentHere === 0) continue
-    await testOnFirstSend({ campaignId: campaign.id, via, asLead: group.some((p) => !!p.unsubscribeUrl), send: (person, prefix) => sendThrough(mailer, [{ ...person, trackingToken: person.trackingToken ?? null, byBrevo: via === "brevo" }], prefix) })
+    await testOnFirstSend({ campaignId: campaign.id, via, asLead: group.some((p) => !!p.unsubscribeUrl), values: group.find((p) => p.values)?.values, send: (person, prefix) => sendThrough(mailer, [{ ...person, trackingToken: person.trackingToken ?? null, byBrevo: via === "brevo" }], prefix) })
   }
 
   const unsubscribed = [...blocked.values()].filter((e) => e === UNSUBSCRIBED_NOTE).length
@@ -619,6 +619,12 @@ export async function sendCampaignBatch(input: {
   })
 
   return { sent: sentIds.length, failed, skipped, error, left: Math.max(0, left - sentIds.length) }
+}
+
+// The merge fields of the first lead on a campaign's list, for a test copy.
+async function someLeadsValues(campaign: { id: string; audience: string }) {
+  const first = await db.emailCampaignRecipient.findFirst({ where: { campaignId: campaign.id, userId: null }, orderBy: [{ createdAt: "asc" }, { email: "asc" }], select: { email: true } })
+  return first ? (await leadSendInfo([first.email], campaignAccount(campaign.audience))).get(first.email.toLowerCase())?.values : undefined
 }
 
 /**
@@ -654,7 +660,7 @@ export async function sendPlacementTests(input: {
     // Leads are the people with no account; their copies carry an Unsubscribe link.
     const leadsThisWay = await db.emailCampaignRecipient.count({ where: { campaignId: campaign.id, status: "sent", provider: via === "brevo" ? brevoProvider(account) : null, userId: null } })
     const asLead = leadsThisWay > 0 || (ways.length === 0 && isLeadAudience(campaign.audience))
-    tests.push(await sendTestCopy({ campaignId: campaign.id, via, asLead, send: (person, prefix) => sendCampaignEmails(mailer, from, [person], email, prefix, choice.replyTo) }))
+    tests.push(await sendTestCopy({ campaignId: campaign.id, via, asLead, values: asLead ? await someLeadsValues(campaign) : undefined, send: (person, prefix) => sendCampaignEmails(mailer, from, [person], email, prefix, choice.replyTo) }))
   }
   return tests
 }

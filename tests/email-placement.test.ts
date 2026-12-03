@@ -373,6 +373,11 @@ describe("a campaign's test copies", () => {
     expect(sent[0].prefix).toBe(`placement-${lead!.id}`)
     expect(store.tests[0].address).toBe(copy.email)
 
+    // With one of the leads' fields: theirs, but its own address.
+    await sendTestCopy({ campaignId: "c1", via: "brevo", asLead: true, values: { firstName: "Lea", company: "Acme", email: "lea@example.test" }, send })
+    const filled = sent.pop()!.person
+    expect(filled.values).toEqual({ firstName: "Lea", company: "Acme", email: filled.email })
+
     await sendTestCopy({ campaignId: "c1", via: "resend", asLead: false, send })
     expect(sent[1].person).not.toHaveProperty("unsubscribeUrl")
     expect(sent[1].person).not.toHaveProperty("values")

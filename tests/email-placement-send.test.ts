@@ -13,6 +13,8 @@ const store = vi.hoisted(() => ({
   rows: [] as Row[],
   sends: [] as { mailer: string; to: string[]; subject: string; replyTo: string | null; people: Record<string, unknown>[] }[],
   tests: [] as { campaignId: string; via: string; asLead: boolean }[],
+  // Whose merge fields each test copy was filled in with.
+  values: [] as (Record<string, string> | undefined)[],
 }))
 
 function matches(row: Record<string, unknown>, where: Record<string, unknown>): boolean {
@@ -44,6 +46,7 @@ vi.mock("@/lib/db", () => ({
         return { count: hit.length }
       }),
       findMany: vi.fn(async ({ where }: { where: Record<string, unknown> }) => store.rows.filter((r) => matches(r, where))),
+      findFirst: vi.fn(async ({ where }: { where: Record<string, unknown> }) => store.rows.find((r) => matches(r, where)) ?? null),
       count: vi.fn(async ({ where }: { where: Record<string, unknown> }) => store.rows.filter((r) => matches(r, where)).length),
     },
     lead: {
@@ -65,12 +68,14 @@ vi.mock("@/lib/broadcast", () => ({
 // The test copies themselves are tested in tests/email-placement.test.ts:
 // here, only that each service's first send asks for one, and how it's sent.
 vi.mock("@/lib/placement/tests", () => ({
-  sendTestCopy: vi.fn(async (input: { campaignId: string; via: string; asLead: boolean }) => {
+  sendTestCopy: vi.fn(async (input: { campaignId: string; via: string; asLead: boolean; values?: Record<string, string> }) => {
+    store.values.push(input.values)
     store.tests.push({ campaignId: input.campaignId, via: input.via, asLead: input.asLead })
     return { id: "t", status: "waiting" }
   }),
-  testOnFirstSend: vi.fn(async (input: { campaignId: string; via: string; asLead: boolean; send: (p: Record<string, unknown>, prefix: string) => Promise<unknown> }) => {
+  testOnFirstSend: vi.fn(async (input: { campaignId: string; via: string; asLead: boolean; values?: Record<string, string>; send: (p: Record<string, unknown>, prefix: string) => Promise<unknown> }) => {
     store.tests.push({ campaignId: input.campaignId, via: input.via, asLead: input.asLead })
+    store.values.push(input.values)
     await input.send({ userId: null, email: `carouselabs+cl${input.via}@gmail.com`, trackingToken: "tok", ...(input.asLead ? { values: { firstName: "there" }, unsubscribeUrl: "https://carouselabs.com/api/unsubscribe/placement-t" } : {}) }, "placement-t")
   }),
 }))
@@ -86,6 +91,7 @@ beforeEach(() => {
   store.rows = [person("u1", "ana@example.test", "user1"), person("u2", "ben@example.test", "user2"), person("l1", "lead1@example.test", null), person("l2", "lead2@example.test", null)]
   store.sends = []
   store.tests = []
+  store.values = []
 })
 
 const send = (ids: string[], withBrevo = true) =>
@@ -109,6 +115,9 @@ describe("a campaign's test copies", () => {
     expect(new Set(store.sends.map((s) => s.subject))).toEqual(new Set(["What's new"]))
     expect(store.sends.every((s) => s.replyTo === "team@carouselabs.com")).toBe(true)
     expect(store.sends[3].people[0]).toMatchObject({ userId: null, trackingToken: "tok", unsubscribeUrl: expect.stringContaining("placement-"), byBrevo: true })
+    // The leads' copy has the first lead's fields in it; the users' has nobody's.
+    expect(store.values[0]).toBeUndefined()
+    expect(store.values[1]).toMatchObject({ firstName: "Lea", email: "lead1@example.test" })
     // The test copies aren't anyone on the list.
     expect(store.rows.map((r) => r.status)).toEqual(["sent", "sent", "sent", "sent"])
   })
@@ -129,6 +138,7 @@ describe("a campaign's test copies", () => {
       { campaignId: "c1", via: "resend", asLead: false },
       { campaignId: "c1", via: "brevo", asLead: true },
     ])
+    expect(store.values.at(-1)).toMatchObject({ firstName: "Lea" })
     // Before anyone is sent: the service it would use (users here: Resend).
     store.rows.forEach((r) => Object.assign(r, { status: "pending", provider: null }))
     store.tests = []

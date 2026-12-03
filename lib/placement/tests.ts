@@ -43,7 +43,7 @@ export function testAddress(user: string): string {
   return `${local}+${APP_TAG}${randomBytes(6).toString("hex")}@${domain}`
 }
 
-/** The test copy as one more person of the send: like a lead (named "there", with an Unsubscribe link) or like a user. */
+/** The test copy as one more person of the send: like a lead (one of theirs' fields, with an Unsubscribe link) or like a user. */
 export type TestPerson = {
   userId: null
   email: string
@@ -79,8 +79,12 @@ const view = (t: TestRow): PlacementTestView => ({
   checkedAt: t.checkedAt,
 })
 
-/** Sends one test copy now; null when there's no test inbox. Like a lead's copy when `asLead`. */
-export async function sendTestCopy(input: { campaignId: string; via: PlacementVia; asLead: boolean; send: SendTestCopy }): Promise<PlacementTestView | null> {
+/**
+ * Sends one test copy now; null when there's no test inbox. Like a lead's copy
+ * when `asLead`: filled in with `values`, one of those leads' own, so an email
+ * written with their fields isn't judged with gaps in it.
+ */
+export async function sendTestCopy(input: { campaignId: string; via: PlacementVia; asLead: boolean; values?: Record<string, string>; send: SendTestCopy }): Promise<PlacementTestView | null> {
   const inbox = placementInbox()
   if (!inbox) return null
   const address = testAddress(inbox.user)
@@ -95,7 +99,7 @@ export async function sendTestCopy(input: { campaignId: string; via: PlacementVi
         userId: null,
         email: address,
         trackingToken: trackingToken({ kind: "campaign", id: nobody }) ?? undefined,
-        ...(input.asLead ? { values: leadValues({ email: address, firstName: null, lastName: null, name: null, fields: {} }) } : {}),
+        ...(input.asLead ? { values: input.values ? { ...input.values, email: address } : leadValues({ email: address, firstName: null, lastName: null, name: null, fields: {} }) } : {}),
         ...(unsubscribe ? { unsubscribeUrl: unsubscribeUrl(unsubscribe) } : {}),
       },
       nobody,

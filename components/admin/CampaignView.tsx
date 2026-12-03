@@ -4,7 +4,8 @@
 // list with whether they've had it, and sending in batches you pick. Tick
 // people (or "Select next 10 not sent"), Send, and they're marked sent; come
 // back later for the next batch. The server never sends anyone the email
-// twice and stops at the day's limit (lib/campaigns.ts).
+// twice and stops at the day's limit (lib/campaigns.ts). Preview (the button,
+// or the eye beside someone) shows each person's own copy before it's sent.
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { Archive, ArchiveRestore, ArrowLeft, Check, Eye, ListChecks, Mail, Repeat, Search, Send, UserPlus, X } from "lucide-react"
@@ -13,7 +14,6 @@ import {
   AdminCard,
   AdminInput,
   ConfirmModal,
-  Modal,
   Spinner,
   fmtDate,
   fmtDateTime,
@@ -22,6 +22,7 @@ import {
 import { useToast } from "@/components/admin/Toast"
 import { CAMPAIGN_DAILY_LIMIT, DAY_RESETS_AT, NEXT_BATCH_SIZE, campaignEngagement, canSend, nextUnsent, percentOf, type CampaignProgress } from "@/lib/campaignRules"
 import { SeenStatus } from "./SeenStatus"
+import { CampaignPreview, type PreviewPerson } from "./CampaignPreview"
 import { UseAgainDialog } from "./UseAgainDialog"
 import { AddPeopleDialog } from "./AddPeopleDialog"
 import { ProgressBar } from "./CampaignsList"
@@ -86,8 +87,8 @@ export function CampaignView({ id }: { id: string }) {
   const [page, setPage] = useState(0)
   const [confirming, setConfirming] = useState(false)
   const [sending, setSending] = useState(false)
-  const [previewHtml, setPreviewHtml] = useState<string | null>(null)
-  const [loadingPreview, setLoadingPreview] = useState(false)
+  // Whose copies the preview goes through, and whose it opens on.
+  const [preview, setPreview] = useState<{ people: PreviewPerson[]; startId: string } | null>(null)
   const [testing, setTesting] = useState(false)
   const [archiving, setArchiving] = useState(false)
   // Use again (a new campaign, the writer, one person) or Add people to this one.
@@ -199,24 +200,17 @@ export function CampaignView({ id }: { id: string }) {
     }
   }
 
-  async function openPreview() {
-    setLoadingPreview(true)
-    try {
-      const res = await fetch(`/api/admin/campaigns/${id}/preview`)
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(data.error ?? "Couldn't load the preview")
-      setPreviewHtml(data.html)
-    } catch (e) {
-      toast(e instanceof Error ? e.message : "Couldn't load the preview", "error")
-    } finally {
-      setLoadingPreview(false)
-    }
+  // The people in the list as it's filtered; opens on the person asked for, else the first ticked, else the first.
+  function openPreview(recipientId?: string) {
+    const people = visible.length > 0 ? visible : recipients
+    const first = people.find((r) => r.id === recipientId) ?? people.find((r) => selected.has(r.id)) ?? people[0]
+    if (first) setPreview({ people, startId: first.id })
   }
 
   async function sendTest() {
     setTesting(true)
     try {
-      // Only to the signed-in admin, personalized for them; nobody on the list is marked.
+      // Only to the signed-in admin, personalized for them (for leads, as the first on the list); nobody is marked.
       const res = await fetch(`/api/admin/campaigns/${id}/test`, { method: "POST" })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.error ?? "Test send failed")
@@ -282,7 +276,7 @@ export function CampaignView({ id }: { id: string }) {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <AdminButton variant="secondary" onClick={() => void openPreview()} loading={loadingPreview}>
+              <AdminButton variant="secondary" onClick={() => openPreview()} disabled={recipients.length === 0}>
                 <Eye aria-hidden />
                 Preview
               </AdminButton>
@@ -442,6 +436,7 @@ export function CampaignView({ id }: { id: string }) {
                   </th>
                   <th className={tableCls.th}>Name</th>
                   <th className={tableCls.th}>Email</th>
+                  <th className={tableCls.th}>Preview</th>
                   <th className={tableCls.th}>Status</th>
                   <th className={tableCls.th}>When / why</th>
                   <th className={tableCls.th}>Seen</th>
@@ -451,7 +446,7 @@ export function CampaignView({ id }: { id: string }) {
               <tbody>
                 {shown.length === 0 && (
                   <tr>
-                    <td className={tableCls.td} colSpan={7}>
+                    <td className={tableCls.td} colSpan={8}>
                       Nobody here.
                     </td>
                   </tr>
@@ -477,6 +472,17 @@ export function CampaignView({ id }: { id: string }) {
                       </td>
                       <td className={`${tableCls.td} max-w-[200px] truncate`}>{r.name ?? <span className="text-muted-foreground">—</span>}</td>
                       <td className={`${tableCls.td} max-w-[260px] truncate`}>{r.email}</td>
+                      <td className={tableCls.td}>
+                        <button
+                          type="button"
+                          onClick={() => openPreview(r.id)}
+                          aria-label={`Preview the email to ${r.email}`}
+                          title="See their email"
+                          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground"
+                        >
+                          <Eye className="h-4 w-4" aria-hidden />
+                        </button>
+                      </td>
                       <td className={tableCls.td}>
                         <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-caption font-medium ${status.className}`}>
                           {status.label}
@@ -516,14 +522,7 @@ export function CampaignView({ id }: { id: string }) {
         </div>
       </AdminCard>
 
-      <Modal open={previewHtml !== null} onClose={() => setPreviewHtml(null)} title="Email preview" wide>
-        <iframe
-          title="Email preview"
-          srcDoc={previewHtml ?? ""}
-          className="h-[65vh] w-full rounded-control-sm border-0 bg-white"
-          sandbox=""
-        />
-      </Modal>
+      {preview && <CampaignPreview campaignId={campaign.id} {...preview} onClose={() => setPreview(null)} />}
 
       <ConfirmModal
         open={confirming}

@@ -132,16 +132,16 @@ export function Modal({
   onClose: () => void
   title: string
   children: ReactNode
-  // For forms with a label column and controls side by side.
-  wide?: boolean
+  // For forms with a label column and controls side by side; "xl" fits a whole email.
+  wide?: boolean | "xl"
 }) {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className={wide ? "sm:max-w-2xl" : "sm:max-w-md"}>
+      <DialogContent className={wide === "xl" ? "sm:max-w-[760px]" : wide ? "sm:max-w-2xl" : "sm:max-w-md"}>
         <DialogHeader>
           <DialogTitle className="text-body-lg">{title}</DialogTitle>
         </DialogHeader>
-        <div>{children}</div>
+        <div className="min-w-0">{children}</div>
       </DialogContent>
     </Dialog>
   )

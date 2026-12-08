@@ -1719,6 +1719,11 @@ describe("ready-made emails", () => {
       ["dharma-2", "Quick question about your Entra tenant", "Dharma Ramasamy"],
       ["anant-cold-1", "Still sending plain-text emails?", "Anant Goyal"],
       ["anant-make-it-2", "A fluffy idea for your second order", "Anant Goyal"],
+      ["anant-dec-note", "A quick idea for {{company}}", "Anant Goyal"],
+      ["anant-dec-proof", "Email templates for the {{company}} team", "Anant Goyal"],
+      ["anant-dec-rebuild", "A free email rebuild for {{company}}", "Anant Goyal"],
+      ["anant-dec-desk", "Email design while {{company}} hires", "Anant Goyal"],
+      ["anant-dec-white-label", "Overflow design and build for {{company}}", "Anant Goyal"],
       ["engage-saved-comments", "New in Engage: your usual comment, one click away", "CarouseLabs"],
     ])
     const html = readyEmailHtml(one)
@@ -1755,6 +1760,38 @@ describe("ready-made emails", () => {
         "Dharma Ramasamy",
       ].join("\n\n"),
     )
+  })
+
+  it("Anant Goyal's December emails: his leads', each person's sentence filled in, pictures from anantgoyal.in, a reply button where approved", () => {
+    const dec = READY_EMAILS.filter((e) => e.id.startsWith("anant-dec-"))
+    expect(dec.map((e) => e.id)).toEqual(["anant-dec-note", "anant-dec-proof", "anant-dec-rebuild", "anant-dec-desk", "anant-dec-white-label"])
+    for (const email of dec) {
+      expect(readyAccount(email)).toBe("anant")
+      const html = readyEmailHtml(email)
+      expect(html).toContain("Hi {{firstName}},")
+      expect(html).toContain("{{opener}}")
+      expect(html).not.toContain("data:")
+      // Every picture from the live site (nothing embedded), and no script.
+      const pictures = [...html.matchAll(/<img src="([^"]+)"/g)].map((m) => m[1])
+      expect(pictures.length).toBeGreaterThan(0)
+      expect(pictures.every((src) => /^https:\/\/anantgoyal\.in\/email-assets\/outreach(-v2)?\/[\w-]+\.(png|jpg)$/.test(src))).toBe(true)
+      expect(html).not.toMatch(/<script/i)
+      // Only the lead file's columns: a list uploaded with Company, Opener (and Rebuild) can take it.
+      const used = new Set([...`${email.subject}\n${html}`.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((m) => m[1]))
+      expect([...used].every((k) => ["firstName", "company", "opener", "rebuild"].includes(k))).toBe(true)
+      // Filled in for one person, nothing is left to fill.
+      const copy = personalizeDesignedEmail(html, email.subject, { firstName: "Kate", company: "Hush", opener: "I saw Hush is hiring.", rebuild: "any recent Hush email" }, { blankMissing: true })
+      expect(copy.subject).not.toContain("{{")
+      expect(copy.html).not.toContain("{{")
+      expect(copy.html).toContain("I saw Hush is hiring.")
+    }
+    const [note, proof, rebuild, desk, whiteLabel] = dec
+    for (const email of [note, proof]) expect(readyEmailHtml(email)).not.toContain(REPLY_LINK)
+    for (const email of [rebuild, desk, whiteLabel]) {
+      expect(readyEmailHtml(email)).toContain(`href="${REPLY_LINK}"`)
+      expect(email.replyBody).toMatch(/^Hi Anant,/)
+    }
+    expect(readyEmailHtml(rebuild)).toContain("Send me {{rebuild}} and I'll rebuild it the same way, free")
   })
 
   it("the button replies to where replies go (or the sender), with the subject; the preview shows an example name", () => {

@@ -17,6 +17,11 @@ import { z } from "zod"
 import { EMAIL_IMAGES } from "@/emails/theme"
 import { DEFAULT_ACCOUNT, type LeadAccount } from "@/lib/leadAccounts"
 import { ANANT_COLD_HTML, ANANT_COLD_REPLY, ANANT_COLD_TEXT } from "@/lib/readyEmailsAnant"
+import { ANANT_DESK_HTML, ANANT_DESK_REPLY, ANANT_DESK_TEXT } from "@/lib/readyEmailsAnantDesk"
+import { ANANT_NOTE_HTML, ANANT_NOTE_TEXT } from "@/lib/readyEmailsAnantNote"
+import { ANANT_PROOF_HTML, ANANT_PROOF_TEXT } from "@/lib/readyEmailsAnantProof"
+import { ANANT_REBUILD_HTML, ANANT_REBUILD_REPLY, ANANT_REBUILD_TEXT } from "@/lib/readyEmailsAnantRebuild"
+import { ANANT_WHITE_LABEL_HTML, ANANT_WHITE_LABEL_REPLY, ANANT_WHITE_LABEL_TEXT } from "@/lib/readyEmailsAnantWhiteLabel"
 import { MAKE_IT_2_HTML, MAKE_IT_2_PREVIEW, MAKE_IT_2_REPLY, MAKE_IT_2_SUBJECT, MAKE_IT_2_TEXT } from "@/lib/readyEmailsMakeIt2"
 import {
   SAVED_COMMENTS_HTML,
@@ -136,6 +141,69 @@ READY_EMAILS.push({
   text: MAKE_IT_2_TEXT,
   replyBody: MAKE_IT_2_REPLY,
 })
+
+// The December 2026 outreach: five emails built in email-studio
+// (outreach/build-v2.mjs → outreach/dist-v2/), pictures on anantgoyal.in
+// (email-assets/outreach-v2/). Besides {{firstName}} they use the lead file's
+// own columns: {{company}}, {{opener}} (a sentence written for that person)
+// and, in the rebuild email, {{rebuild}}. Send each to a list uploaded with
+// those columns, or the campaign refuses (lib/leadRules.ts mergeFieldProblem).
+
+READY_EMAILS.push(
+  {
+    id: "anant-dec-note",
+    name: "Anant Goyal · 01 The note (brands)",
+    subject: "A quick idea for {{company}}",
+    preview: "Hand-coded, on-brand emails your team can reuse.",
+    fromName: "Anant Goyal",
+    account: "anant",
+    html: ANANT_NOTE_HTML,
+    text: ANANT_NOTE_TEXT,
+  },
+  {
+    id: "anant-dec-proof",
+    name: "Anant Goyal · 02 Note + proof (brands)",
+    subject: "Email templates for the {{company}} team",
+    preview: "Three examples inside, each hand-coded and tested in four inboxes.",
+    fromName: "Anant Goyal",
+    account: "anant",
+    html: ANANT_PROOF_HTML,
+    text: ANANT_PROOF_TEXT,
+  },
+  {
+    id: "anant-dec-rebuild",
+    name: "Anant Goyal · 03 Before / after (everyone)",
+    subject: "A free email rebuild for {{company}}",
+    preview: "Same message, before and after. Pick any recent send and I'll do the same.",
+    fromName: "Anant Goyal",
+    account: "anant",
+    html: ANANT_REBUILD_HTML,
+    text: ANANT_REBUILD_TEXT,
+    replyBody: ANANT_REBUILD_REPLY,
+  },
+  {
+    id: "anant-dec-desk",
+    name: "Anant Goyal · 04 The design desk (brands hiring)",
+    subject: "Email design while {{company}} hires",
+    preview: "Design and build on a flexible contract, instead of another hire.",
+    fromName: "Anant Goyal",
+    account: "anant",
+    html: ANANT_DESK_HTML,
+    text: ANANT_DESK_TEXT,
+    replyBody: ANANT_DESK_REPLY,
+  },
+  {
+    id: "anant-dec-white-label",
+    name: "Anant Goyal · 05 White-label (agencies)",
+    subject: "Overflow design and build for {{company}}",
+    preview: "White-label: your name on it, I design and code it.",
+    fromName: "Anant Goyal",
+    account: "anant",
+    html: ANANT_WHITE_LABEL_HTML,
+    text: ANANT_WHITE_LABEL_TEXT,
+    replyBody: ANANT_WHITE_LABEL_REPLY,
+  },
+)
 
 // ── CarouseLabs: Saved comments in Engage for LinkedIn ──────────────────
 // For users: in the send dialog, pick "CarouseLabs Engage for LinkedIn users"

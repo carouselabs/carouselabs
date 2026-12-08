@@ -433,6 +433,11 @@ describe("Ready-made emails", () => {
       "Dharma Ramasamy · Email 2",
       "Anant Goyal · Cold outreach",
       "Anant Goyal · Make it 2",
+      "Anant Goyal · 01 The note (brands)",
+      "Anant Goyal · 02 Note + proof (brands)",
+      "Anant Goyal · 03 Before / after (everyone)",
+      "Anant Goyal · 04 The design desk (brands hiring)",
+      "Anant Goyal · 05 White-label (agencies)",
       "CarouseLabs · New in Engage: Saved comments",
     ])
     expect(screen.getByText("App registrations in your Entra tenant")).toBeTruthy()
@@ -443,18 +448,22 @@ describe("Ready-made emails", () => {
     expect(preview).not.toContain("{{firstName}}")
     expect(preview).toContain('href="mailto:support@carouselabs.com?subject=Re%3A%20Quick%20question%20about%20your%20Entra%20tenant"')
     // Anant Goyal's: from his address, to his leads, the designed email as it is.
-    expect(screen.getAllByText("Anant Goyal <hello@anantgoyal.in>")).toHaveLength(2)
-    expect(screen.getAllByText(/Anant Goyal's leads to start with \(any leads can be picked\)/)).toHaveLength(2)
+    expect(screen.getAllByText("Anant Goyal <hello@anantgoyal.in>")).toHaveLength(7)
+    expect(screen.getAllByText(/Anant Goyal's leads to start with \(any leads can be picked\)/)).toHaveLength(7)
     const plush = screen.getByTitle("Anant Goyal · Make it 2 preview").getAttribute("srcdoc")!
     expect(plush).toContain("Hi Priya,")
     expect(plush).toContain('href="mailto:hello@anantgoyal.in?subject=Re%3A%20A%20fluffy%20idea%20for%20your%20second%20order&amp;body=Hi%20Anant%2C%0D%0A%0D%0A')
+    // The December ones: each person's own sentence stays to be filled from the lead file.
+    const note = screen.getByTitle("Anant Goyal · 01 The note (brands) preview").getAttribute("srcdoc")!
+    expect(note).toContain("Hi Priya,")
+    expect(note).toContain("{{opener}}")
     const his = screen.getByTitle("Anant Goyal · Cold outreach preview").getAttribute("srcdoc")!
     expect(his).toContain("Hi Priya,")
     expect(his).toContain("Explore My Work")
     // Connect: a reply to him, the subject and a short message already written.
     expect(his).toContain("Connect &rarr;")
     expect(his).toContain('href="mailto:hello@anantgoyal.in?subject=Re%3A%20Still%20sending%20plain-text%20emails%3F&amp;body=Hey%20Anant%2C%0D%0A%0D%0A')
-    expect(screen.getAllByText(/Its button opens a reply to the sender with a short message already written/)).toHaveLength(2)
+    expect(screen.getAllByText(/Its button opens a reply to the sender with a short message already written/)).toHaveLength(5)
     // The Saved comments announcement: from CarouseLabs, for users, the person's name in it.
     expect(screen.getByText("CarouseLabs <support@carouselabs.com>")).toBeTruthy()
     const announcement = screen.getByTitle("CarouseLabs · New in Engage: Saved comments preview").getAttribute("srcdoc")!
